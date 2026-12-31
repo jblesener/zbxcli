@@ -22,6 +22,8 @@ type Profile struct {
 	TokenID       string     `json:"token_id"`
 	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
 	TLSThumbprint string     `json:"tls_thumbprint,omitempty"`
+	// AllowInsecureHTTP records that the user accepted unencrypted HTTP at login.
+	AllowInsecureHTTP bool `json:"allow_insecure_http,omitempty"`
 }
 
 type Config struct {

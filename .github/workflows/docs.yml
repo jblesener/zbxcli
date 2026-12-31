@@ -35,10 +35,16 @@ jobs:
           source: ./docs
           destination: ./_site
           future: true
+      # Pages serves the site under /zbxcli, so mirror that base path on disk
+      # to let lychee resolve root-relative links.
+      - name: Prepare site for link check
+        run: |
+          mkdir _linkcheck
+          cp -r _site _linkcheck/zbxcli
       - name: Check generated internal links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress ./_site
+          args: --offline --no-progress --root-dir ${{ github.workspace }}/_linkcheck ./_linkcheck
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./_site

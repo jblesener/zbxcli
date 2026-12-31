@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jblesener/zbxcli/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -151,7 +151,7 @@ func runRotate(cmd *cobra.Command, deps Dependencies, opts rotateOptions) error 
 	}
 	return runLogin(cmd, deps, loginOptions{
 		endpoint: connection.URL, username: username, profile: opts.profile, expiresIn: opts.expiresIn, tokenName: opts.tokenName,
-		showToken: opts.showToken, rotate: true,
+		showToken: opts.showToken, rotate: true, allowHTTP: connection.AllowInsecureHTTP,
 	})
 }
 

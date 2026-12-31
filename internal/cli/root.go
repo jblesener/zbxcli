@@ -5,7 +5,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/jblesener/zbxcli/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
 	"github.com/spf13/cobra"
 )
 

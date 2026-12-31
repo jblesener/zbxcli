@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jblesener/zbxcli/internal/profile"
-	"github.com/jblesener/zbxcli/internal/zabbix"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/zabbix"
 	"github.com/spf13/cobra"
 )
 
@@ -118,6 +118,9 @@ func profileAPI(cmd *cobra.Command, deps Dependencies, profileName, action strin
 	}
 	api, err := zabbix.New(connection.URL, zabbix.TLSOptions{Thumbprint: connection.TLSThumbprint})
 	if err != nil {
+		return nil, "", err
+	}
+	if err := checkCleartext(cmd, api, profileName, connection.AllowInsecureHTTP); err != nil {
 		return nil, "", err
 	}
 	if _, err := api.Discover(cmd.Context()); err != nil {

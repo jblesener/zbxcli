@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jblesener/zbxcli/internal/profile"
-	"github.com/jblesener/zbxcli/internal/zabbix"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/zabbix"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -62,12 +62,12 @@ func runTokenShow(cmd *cobra.Command, deps Dependencies, profileName string) err
 
 func newLoginCmd(deps Dependencies) *cobra.Command {
 	var endpoint, username, profileName, expiresIn, tokenName string
-	var showToken, insecure, trustNewCertificate bool
+	var showToken, insecure, trustNewCertificate, allowHTTP bool
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Create and store a Zabbix API token",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runLogin(cmd, deps, loginOptions{endpoint: endpoint, username: username, profile: profileName, expiresIn: expiresIn, tokenName: tokenName, showToken: showToken, insecure: insecure, trustNewCertificate: trustNewCertificate})
+			return runLogin(cmd, deps, loginOptions{endpoint: endpoint, username: username, profile: profileName, expiresIn: expiresIn, tokenName: tokenName, showToken: showToken, insecure: insecure, trustNewCertificate: trustNewCertificate, allowHTTP: allowHTTP})
 		},
 	}
 	cmd.Flags().StringVar(&endpoint, "url", "", "Zabbix frontend or API URL")
@@ -77,6 +77,7 @@ func newLoginCmd(deps Dependencies) *cobra.Command {
 	cmd.Flags().StringVar(&tokenName, "token-name", "", "Name for the Zabbix API token")
 	cmd.Flags().BoolVar(&showToken, "show-token", false, "Print the generated token to stdout")
 	cmd.Flags().BoolVar(&insecure, "insecure-skip-tls-verify", false, "Bootstrap trust for an unverified TLS certificate")
+	cmd.Flags().BoolVar(&allowHTTP, "allow-insecure-http", false, "Allow this profile to send credentials over unencrypted HTTP")
 	cmd.Flags().BoolVar(&trustNewCertificate, "trust-new-certificate", false, "Replace this profile's saved TLS certificate thumbprint")
 	return cmd
 }
@@ -84,7 +85,7 @@ func newLoginCmd(deps Dependencies) *cobra.Command {
 type loginOptions struct {
 	endpoint, username, profile, expiresIn, tokenName string
 	showToken, insecure, trustNewCertificate          bool
-	rotate                                            bool
+	rotate, allowHTTP                                 bool
 }
 
 func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
@@ -123,6 +124,9 @@ func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
 	if err != nil {
 		return err
 	}
+	if err := checkCleartext(cmd, api, opts.profile, opts.allowHTTP); err != nil {
+		return err
+	}
 	version, err := api.Discover(cmd.Context())
 	if err != nil {
 		return err
@@ -154,7 +158,7 @@ func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
 		return err
 	}
 	endpoint, _ := zabbix.NormalizeEndpoint(opts.endpoint)
-	previousTokenID, err := persistProfile(deps.Store, opts.profile, profile.Profile{URL: endpoint, Username: opts.username, APIVersion: version.Raw, TokenID: issued.ID, ExpiresAt: issued.ExpiresAt, TLSThumbprint: api.TLSThumbprint()}, issued.Value)
+	previousTokenID, err := persistProfile(deps.Store, opts.profile, profile.Profile{URL: endpoint, Username: opts.username, APIVersion: version.Raw, TokenID: issued.ID, ExpiresAt: issued.ExpiresAt, TLSThumbprint: api.TLSThumbprint(), AllowInsecureHTTP: api.UsesCleartext()}, issued.Value)
 	if err != nil {
 		cleanupToken(cmd, api, session, issued.ID)
 		return err
@@ -173,6 +177,20 @@ func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%s profile %q against Zabbix API %s.\n", verb, opts.profile, version.Raw)
 	}
+	return nil
+}
+
+// checkCleartext refuses unencrypted HTTP unless the user explicitly allowed it
+// at login. Call it before any request. The warning goes to stderr so that JSON
+// and token output stay clean.
+func checkCleartext(cmd *cobra.Command, api *zabbix.Client, profileName string, allowed bool) error {
+	if !api.UsesCleartext() {
+		return nil
+	}
+	if !allowed {
+		return fmt.Errorf("refusing to use unencrypted HTTP for profile %q because others on the network can read your credentials and data. Run zbxcli auth login with an https:// URL, or add --allow-insecure-http to accept the risk", profileName)
+	}
+	fmt.Fprintln(cmd.ErrOrStderr(), "warning: this Zabbix URL uses unencrypted HTTP; others on the network can read your credentials and data. Use an https:// URL.")
 	return nil
 }
 
