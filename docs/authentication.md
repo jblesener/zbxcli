@@ -11,7 +11,7 @@ Create a profile and Zabbix API token:
 zbxcli auth login --url https://zabbix.example/zabbix --username Admin
 ```
 
-The password is requested from the interactive terminal. zbxcli stores the resulting token in the operating-system credential manager and saves only connection metadata under the user configuration directory.
+The password is requested from the interactive terminal. zbxcli stores the resulting token in the operating-system credential manager and saves only connection metadata under the user configuration directory. See the [privacy policy](privacy.html) for the exact data stored, transmitted, and how to delete it.
 
 ## Profiles and expiry
 

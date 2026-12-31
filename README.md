@@ -134,6 +134,12 @@ Use `maintenance list --output json` for the API records. Managing maintenance
 requires a Zabbix Admin or Super admin token with permission to use the
 maintenance API.
 
+## Privacy
+
+The [privacy policy](https://jblesener.github.io/zbxcli/privacy.html) describes
+the data zbxcli stores and transmits, how credentials are protected, and how to
+delete them.
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
