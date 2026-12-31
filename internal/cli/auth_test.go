@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -306,41 +307,107 @@ func TestTokenShowRejectsMissingProfileAndToken(t *testing.T) {
 
 func now() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 
-func TestCommandsWarnAboutCleartextHTTP(t *testing.T) {
+func TestCleartextHTTPRequiresExplicitPermission(t *testing.T) {
+	const http, https = "http://zabbix.example", "https://zabbix.example"
+	login := func(args ...string) []string {
+		return append([]string{"auth", "login", "--username", "Admin", "--url"}, args...)
+	}
 	for _, tc := range []struct {
-		name, url string
-		args      []string
-		warn      bool
+		name          string
+		saved         profile.Profile
+		args          []string
+		refused, warn bool
 	}{
-		{name: "login http", args: []string{"auth", "login", "--url", "http://zabbix.example", "--username", "Admin"}, warn: true},
-		{name: "login https", args: []string{"auth", "login", "--url", "https://zabbix.example", "--username", "Admin"}},
-		{name: "query http", url: "http://zabbix.example", args: []string{"get", "host"}, warn: true},
-		{name: "query https", url: "https://zabbix.example", args: []string{"get", "host"}},
+		{name: "login http", args: login(http), refused: true},
+		{name: "login http allowed", args: login(http, "--allow-insecure-http"), warn: true},
+		{name: "login again needs flag", saved: profile.Profile{URL: http, AllowInsecureHTTP: true}, args: login(http), refused: true},
+		{name: "login https", args: login(https)},
+		{name: "query http", saved: profile.Profile{URL: http}, args: []string{"get", "host"}, refused: true},
+		{name: "query http allowed", saved: profile.Profile{URL: http, AllowInsecureHTTP: true}, args: []string{"get", "host"}, warn: true},
+		{name: "query https", saved: profile.Profile{URL: https}, args: []string{"get", "host"}},
+		{name: "rotate http", saved: profile.Profile{URL: http, Username: "Admin"}, args: []string{"auth", "rotate"}, refused: true},
+		{name: "rotate http allowed", saved: profile.Profile{URL: http, Username: "Admin", AllowInsecureHTTP: true}, args: []string{"auth", "rotate"}, warn: true},
+		{name: "remove http", saved: profile.Profile{URL: http, TokenID: "1"}, args: []string{"auth", "remove", "default", "--yes"}, refused: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &profile.Store{Path: filepath.Join(t.TempDir(), "profiles.json"), Secrets: &memorySecrets{values: map[string]string{"default": "secret"}}}
-			if tc.url != "" {
-				if err := store.Save(profile.Config{Profiles: map[string]profile.Profile{"default": {URL: tc.url, TokenID: "1"}}}); err != nil {
+			if tc.saved.URL != "" {
+				if err := store.Save(profile.Config{Profiles: map[string]profile.Profile{"default": tc.saved}}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			out, errOut := &bytes.Buffer{}, &bytes.Buffer{}
-			cmd := NewRootCmd(Dependencies{Store: store, Password: func(io.Writer) (string, error) { return "password", nil }})
+			cmd := NewRootCmd(Dependencies{Store: store, Password: func(io.Writer) (string, error) {
+				t.Error("password was requested")
+				return "", nil
+			}})
 			cmd.SetOut(out)
 			cmd.SetErr(errOut)
 			cmd.SetArgs(tc.args)
-			// A cancelled context stops the command before it uses the network.
+			// A cancelled context stops permitted commands at their first request.
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+			err := cmd.ExecuteContext(ctx)
+			if tc.refused {
+				if err == nil || !strings.Contains(err.Error(), "--allow-insecure-http") {
+					t.Fatalf("error = %v", err)
+				}
+			} else if !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v", err)
 			}
-			if got := strings.Contains(errOut.String(), "unencrypted HTTP"); got != tc.warn {
+			if got := strings.Contains(errOut.String(), "warning: this Zabbix URL"); got != tc.warn {
 				t.Fatalf("warned = %v, stderr = %q", got, errOut.String())
 			}
-			if strings.Contains(out.String(), "unencrypted HTTP") {
+			if strings.Contains(out.String(), "warning:") {
 				t.Fatal("warning was written to stdout")
 			}
 		})
+	}
+}
+
+func TestLoginSavesHTTPPermission(t *testing.T) {
+	// Route the non-loopback HTTP URL through a local proxy that acts as Zabbix.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Method string `json:"method"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		result := any(true)
+		switch req.Method {
+		case "apiinfo.version":
+			result = "7.2.0"
+		case "user.login":
+			result = "session"
+		case "token.create":
+			result = map[string]any{"tokenids": []string{"1"}}
+		case "token.generate":
+			result = []map[string]string{{"tokenid": "1", "token": "secret"}}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "result": result, "id": 1})
+	}))
+	defer server.Close()
+	proxy, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := http.DefaultTransport.(*http.Transport)
+	original := transport.Proxy
+	transport.Proxy = http.ProxyURL(proxy)
+	defer func() { transport.Proxy = original }()
+
+	store := &profile.Store{Path: filepath.Join(t.TempDir(), "profiles.json"), Secrets: &memorySecrets{values: map[string]string{}}}
+	cmd := NewRootCmd(Dependencies{Store: store, Password: func(io.Writer) (string, error) { return "password", nil }})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"auth", "login", "--url", "http://zabbix.example", "--username", "Admin", "--allow-insecure-http"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Profiles["default"].AllowInsecureHTTP {
+		t.Fatalf("profile = %#v", cfg.Profiles["default"])
 	}
 }

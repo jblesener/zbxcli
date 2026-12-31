@@ -120,7 +120,9 @@ func profileAPI(cmd *cobra.Command, deps Dependencies, profileName, action strin
 	if err != nil {
 		return nil, "", err
 	}
-	warnCleartext(cmd, api)
+	if err := checkCleartext(cmd, api, profileName, connection.AllowInsecureHTTP); err != nil {
+		return nil, "", err
+	}
 	if _, err := api.Discover(cmd.Context()); err != nil {
 		return nil, "", err
 	}

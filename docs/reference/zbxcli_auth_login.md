@@ -14,6 +14,7 @@ zbxcli auth login [flags]
 ### Options
 
 ```
+      --allow-insecure-http        Allow this profile to send credentials over unencrypted HTTP
       --expires-in string          Token lifetime (for example 90d, 24h, or never) (default "90d")
   -h, --help                       help for login
       --insecure-skip-tls-verify   Bootstrap trust for an unverified TLS certificate

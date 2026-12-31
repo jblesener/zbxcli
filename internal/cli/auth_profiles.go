@@ -151,7 +151,7 @@ func runRotate(cmd *cobra.Command, deps Dependencies, opts rotateOptions) error 
 	}
 	return runLogin(cmd, deps, loginOptions{
 		endpoint: connection.URL, username: username, profile: opts.profile, expiresIn: opts.expiresIn, tokenName: opts.tokenName,
-		showToken: opts.showToken, rotate: true,
+		showToken: opts.showToken, rotate: true, allowHTTP: connection.AllowInsecureHTTP,
 	})
 }
 

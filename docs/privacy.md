@@ -27,8 +27,9 @@ This policy applies to the `zbxcli` command-line application published by John B
 - the profile name and Zabbix API URL;
 - your Zabbix username;
 - the Zabbix API version;
-- the API token's ID and expiry time, but not the token itself; and
-- for HTTPS connections, the SHA-256 thumbprint of the server's certificate.
+- the API token's ID and expiry time, but not the token itself;
+- for HTTPS connections, the SHA-256 thumbprint of the server's certificate; and
+- whether you allowed unencrypted HTTP for the profile.
 
 The file is stored in your user configuration directory:
 
@@ -74,7 +75,7 @@ The server's operator controls what the server does with this information, inclu
 - The password is read from an interactive terminal without being displayed. There is no command-line option for it.
 - For `https://` URLs, traffic is encrypted with TLS. Certificates are verified by default when you first log in. After that, zbxcli requires the certificate whose thumbprint was saved in the profile.
 - `--insecure-skip-tls-verify` accepts an unverified certificate during login. Use it only for a server and network you trust.
-- **`http://` URLs are not encrypted.** zbxcli permits them, and versions after 1.6.0 display a warning unless the address is on your own computer. Your password and token can be read by others on the network path. Use `https://`.
+- **`http://` URLs are not encrypted.** zbxcli refuses them unless you log in with `--allow-insecure-http` or the address is on your own computer. **Versions 1.6.0 and earlier permit them without a warning.** Over HTTP, your password and token can be read by others on the network path. Use `https://`.
 - On macOS and Linux, `profiles.json` is readable and writable only by your user account, and its directory is accessible only to your account. On Windows, the file relies on the permissions of your user profile directory.
 - Tokens are displayed only when you use `--show-token` or `auth token show`. Treat that output as a secret.
 

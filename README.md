@@ -74,6 +74,8 @@ so the operation can be retried.
 
 Zabbix 6.0 and newer are supported. HTTPS profiles pin the SHA-256 thumbprint of the leaf certificate after their first successful login. For a self-signed or private certificate, use `auth login --insecure-skip-tls-verify` once to bootstrap that pin; later commands require the saved certificate. If an administrator replaces the certificate, rerun login with `--trust-new-certificate` (and, for an untrusted replacement, `--insecure-skip-tls-verify`).
 
+Unencrypted `http://` URLs are refused, except for addresses on your own computer. To accept the risk for a profile, use `auth login --allow-insecure-http`.
+
 ## Query data-collection resources
 
 Query any supported data-collection resource as a human-friendly table:

@@ -27,7 +27,13 @@ The default lifetime is 90 days. Use `--expires-in never` only when your token p
 
 Use the final `https://` URL of your Zabbix server. zbxcli does not follow HTTP redirects, because they can send credentials to another address. If the server redirects, the error shows the new address; run `auth login` again with that URL if you trust it.
 
-zbxcli prints a warning to standard error when a profile uses unencrypted `http://`, except for addresses on your own computer.
+zbxcli refuses unencrypted `http://` URLs, because others on the network can read your credentials and data. If you accept that risk, allow it for the profile when you log in:
+
+```sh
+zbxcli auth login --profile lab --url http://zabbix.example --username Admin --allow-insecure-http
+```
+
+Later commands for that profile, including `auth rotate`, continue to work and print a warning to standard error. HTTP profiles created before this check was added must log in again with the flag. Addresses on your own computer, such as `localhost`, do not need it.
 
 ## Script access and TLS
 
