@@ -120,6 +120,7 @@ func profileAPI(cmd *cobra.Command, deps Dependencies, profileName, action strin
 	if err != nil {
 		return nil, "", err
 	}
+	warnCleartext(cmd, api)
 	if _, err := api.Discover(cmd.Context()); err != nil {
 		return nil, "", err
 	}

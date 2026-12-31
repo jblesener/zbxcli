@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -393,5 +394,50 @@ func TestMaintenanceClientUsesExpectedMethodsAndPayload(t *testing.T) {
 	}
 	if got := strings.Join(methods, ","); got != "apiinfo.version,maintenance.create,maintenance.get,maintenance.delete" {
 		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestClientRefusesRedirects(t *testing.T) {
+	for _, status := range []int{http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var forwarded atomic.Bool
+			target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { forwarded.Store(true) }))
+			defer target.Close()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, target.URL+"/api_jsonrpc.php?secret=value", status)
+			}))
+			defer server.Close()
+			client, err := New(server.URL, TLSOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.Login(context.Background(), "Admin", "password")
+			if err == nil || !strings.Contains(err.Error(), "redirected to "+target.URL+"/api_jsonrpc.php;") {
+				t.Fatalf("error = %v", err)
+			}
+			if forwarded.Load() {
+				t.Fatal("request was forwarded to the redirect target")
+			}
+		})
+	}
+}
+
+func TestUsesCleartext(t *testing.T) {
+	for endpoint, want := range map[string]bool{
+		"http://zabbix.example":    true,
+		"HTTP://192.0.2.1:8080":    true,
+		"https://zabbix.example":   false,
+		"http://localhost:8080":    false,
+		"http://127.0.0.1":         false,
+		"http://[::1]:8080":        false,
+		"http://localhost.example": true,
+	} {
+		client, err := New(endpoint, TLSOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := client.UsesCleartext(); got != want {
+			t.Errorf("UsesCleartext(%q) = %v, want %v", endpoint, got, want)
+		}
 	}
 }

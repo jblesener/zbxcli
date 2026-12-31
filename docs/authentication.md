@@ -23,6 +23,12 @@ zbxcli auth login --profile production --url https://zabbix.example --username A
 
 The default lifetime is 90 days. Use `--expires-in never` only when your token policy permits a non-expiring token. Re-running login for a profile replaces the local credential and attempts to revoke the prior token.
 
+## Server URL
+
+Use the final `https://` URL of your Zabbix server. zbxcli does not follow HTTP redirects, because they can send credentials to another address. If the server redirects, the error shows the new address; run `auth login` again with that URL if you trust it.
+
+zbxcli prints a warning to standard error when a profile uses unencrypted `http://`, except for addresses on your own computer.
+
 ## Script access and TLS
 
 `auth token show --profile production` writes only the token and trailing newline. Treat it as a secret and keep it out of shell history and logs.

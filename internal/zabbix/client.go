@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -89,7 +90,7 @@ func New(endpoint string, tlsOptions TLSOptions) (*Client, error) {
 		return nil, err
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	client := &Client{endpoint: endpoint, http: &http.Client{Transport: transport, Timeout: 30 * time.Second}}
+	client := &Client{endpoint: endpoint, http: &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: refuseRedirect}}
 	if pinned != "" || tlsOptions.InsecureSkipVerify {
 		transport.TLSClientConfig.InsecureSkipVerify = true // #nosec G402 -- a saved pin or explicit bootstrap verifies the peer below.
 	}
@@ -107,6 +108,25 @@ func New(endpoint string, tlsOptions TLSOptions) (*Client, error) {
 		return nil
 	}
 	return client, nil
+}
+
+// refuseRedirect stops credentials in the request body or headers from being
+// forwarded to an address the user did not configure.
+func refuseRedirect(req *http.Request, _ []*http.Request) error {
+	target := url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host, Path: req.URL.Path}
+	return fmt.Errorf("server redirected to %s; zbxcli does not follow redirects because they can expose credentials. If you trust that address, run zbxcli auth login with its URL", target.String())
+}
+
+// UsesCleartext reports whether requests to the endpoint cross the network
+// without TLS. Loopback addresses are excluded because they stay on this host.
+func (c *Client) UsesCleartext() bool {
+	u, err := url.Parse(c.endpoint)
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	host := u.Hostname()
+	ip := net.ParseIP(host)
+	return !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback())
 }
 
 func normalizeThumbprint(raw string) (string, error) {

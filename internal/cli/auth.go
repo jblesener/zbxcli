@@ -123,6 +123,7 @@ func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
 	if err != nil {
 		return err
 	}
+	warnCleartext(cmd, api)
 	version, err := api.Discover(cmd.Context())
 	if err != nil {
 		return err
@@ -174,6 +175,13 @@ func runLogin(cmd *cobra.Command, deps Dependencies, opts loginOptions) error {
 		fmt.Fprintf(cmd.OutOrStdout(), "%s profile %q against Zabbix API %s.\n", verb, opts.profile, version.Raw)
 	}
 	return nil
+}
+
+// warnCleartext writes to stderr so that JSON and token output stay clean.
+func warnCleartext(cmd *cobra.Command, api *zabbix.Client) {
+	if api.UsesCleartext() {
+		fmt.Fprintln(cmd.ErrOrStderr(), "warning: this Zabbix URL uses unencrypted HTTP; others on the network can read your credentials and data. Use an https:// URL.")
+	}
 }
 
 func loginTLSOptions(store *profile.Store, name string, insecure, trustNewCertificate bool) (zabbix.TLSOptions, error) {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -303,3 +305,42 @@ func TestTokenShowRejectsMissingProfileAndToken(t *testing.T) {
 }
 
 func now() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
+
+func TestCommandsWarnAboutCleartextHTTP(t *testing.T) {
+	for _, tc := range []struct {
+		name, url string
+		args      []string
+		warn      bool
+	}{
+		{name: "login http", args: []string{"auth", "login", "--url", "http://zabbix.example", "--username", "Admin"}, warn: true},
+		{name: "login https", args: []string{"auth", "login", "--url", "https://zabbix.example", "--username", "Admin"}},
+		{name: "query http", url: "http://zabbix.example", args: []string{"get", "host"}, warn: true},
+		{name: "query https", url: "https://zabbix.example", args: []string{"get", "host"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &profile.Store{Path: filepath.Join(t.TempDir(), "profiles.json"), Secrets: &memorySecrets{values: map[string]string{"default": "secret"}}}
+			if tc.url != "" {
+				if err := store.Save(profile.Config{Profiles: map[string]profile.Profile{"default": {URL: tc.url, TokenID: "1"}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, errOut := &bytes.Buffer{}, &bytes.Buffer{}
+			cmd := NewRootCmd(Dependencies{Store: store, Password: func(io.Writer) (string, error) { return "password", nil }})
+			cmd.SetOut(out)
+			cmd.SetErr(errOut)
+			cmd.SetArgs(tc.args)
+			// A cancelled context stops the command before it uses the network.
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v", err)
+			}
+			if got := strings.Contains(errOut.String(), "unencrypted HTTP"); got != tc.warn {
+				t.Fatalf("warned = %v, stderr = %q", got, errOut.String())
+			}
+			if strings.Contains(out.String(), "unencrypted HTTP") {
+				t.Fatal("warning was written to stdout")
+			}
+		})
+	}
+}

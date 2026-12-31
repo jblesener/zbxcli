@@ -16,7 +16,7 @@ This policy applies to the `zbxcli` command-line application published by John B
 - zbxcli has no telemetry, analytics, advertising, crash reporting, or update checks.
 - The publisher does not receive your credentials, profiles, queries, or Zabbix data through the application.
 - zbxcli stores connection profiles on your computer and API tokens in your operating system's credential manager.
-- zbxcli sends requests to the Zabbix server you choose. Your network configuration or that server can route those requests through other systems, as described below.
+- zbxcli sends requests to the Zabbix server you choose. A proxy, or in older versions a server redirect, can route those requests through other systems, as described below.
 
 ## Data stored on your computer
 
@@ -67,14 +67,14 @@ The server's operator controls what the server does with this information, inclu
 ### Proxies and redirects
 
 - If the `HTTP_PROXY` or `HTTPS_PROXY` environment variables are set, requests use that proxy, subject to `NO_PROXY`.
-- zbxcli follows HTTP redirects returned by the server. A redirect can cause a request, including the credentials in it, to be sent to the address the server specifies. Configure the final URL of a server you trust.
+- zbxcli does not follow HTTP redirects. It stops with an error that shows the new address. **Versions 1.6.0 and earlier do follow redirects**, which can send a request, including the credentials in it, to the address the server specifies. With those versions, configure the final URL of a server you trust.
 
 ## How credentials are protected
 
 - The password is read from an interactive terminal without being displayed. There is no command-line option for it.
 - For `https://` URLs, traffic is encrypted with TLS. Certificates are verified by default when you first log in. After that, zbxcli requires the certificate whose thumbprint was saved in the profile.
 - `--insecure-skip-tls-verify` accepts an unverified certificate during login. Use it only for a server and network you trust.
-- **`http://` URLs are not encrypted.** zbxcli permits them, but your password and token can be read by others on the network path. Use `https://`.
+- **`http://` URLs are not encrypted.** zbxcli permits them, and versions after 1.6.0 display a warning unless the address is on your own computer. Your password and token can be read by others on the network path. Use `https://`.
 - On macOS and Linux, `profiles.json` is readable and writable only by your user account, and its directory is accessible only to your account. On Windows, the file relies on the permissions of your user profile directory.
 - Tokens are displayed only when you use `--show-token` or `auth token show`. Treat that output as a secret.
 
