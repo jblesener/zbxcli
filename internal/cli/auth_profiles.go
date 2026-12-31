@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jblesener/zbxcli/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )

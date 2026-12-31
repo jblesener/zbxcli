@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jblesener/zbxcli/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
 )
 
 func TestGetForwardsParamsAndWritesTable(t *testing.T) {

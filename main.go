@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/jblesener/zbxcli/internal/cli"
+	"github.com/jblesener/zbxcli/v2/internal/cli"
 )
 
 func main() {

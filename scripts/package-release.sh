@@ -4,6 +4,19 @@ set -euo pipefail
 VERSION="${1:?release version is required}"
 DIST_DIR="dist"
 
+# Go ignores a vN tag (N >= 2) unless the module path ends in /vN.
+module="$(go list -m)"
+major="${VERSION%%.*}"
+expected="github.com/jblesener/zbxcli"
+if [ "$major" -ge 2 ]; then
+  expected="${expected}/v${major}"
+fi
+if [ "$module" != "$expected" ]; then
+  echo "module path $module does not match release $VERSION; expected $expected" >&2
+  echo "update go.mod, the Go imports, and docs/installation.md" >&2
+  exit 1
+fi
+
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 

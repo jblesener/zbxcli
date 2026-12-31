@@ -1,4 +1,4 @@
-module github.com/jblesener/zbxcli
+module github.com/jblesener/zbxcli/v2
 
 go 1.26.0
 

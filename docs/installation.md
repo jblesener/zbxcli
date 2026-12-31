@@ -19,7 +19,7 @@ brew install zbxcli
 With Go 1.26 or newer installed, install the latest release directly:
 
 ```sh
-go install github.com/jblesener/zbxcli@latest
+go install github.com/jblesener/zbxcli/v2@latest
 ```
 
 Ensure Go's binary directory is on your `PATH`, then verify the installation:

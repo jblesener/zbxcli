@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jblesener/zbxcli/internal/profile"
-	"github.com/jblesener/zbxcli/internal/zabbix"
+	"github.com/jblesener/zbxcli/v2/internal/profile"
+	"github.com/jblesener/zbxcli/v2/internal/zabbix"
 	"github.com/spf13/cobra"
 )
 
